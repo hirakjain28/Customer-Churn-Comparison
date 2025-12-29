@@ -1,47 +1,55 @@
 from sklearn.linear_model import LogisticRegression
 from sklearn.tree import DecisionTreeClassifier
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
+from sklearn.svm import SVC
+from sklearn.neural_network import MLPClassifier
 
 
-def train_logistic_regression(X_train, y_train):
-    model = LogisticRegression(max_iter=1000, random_state=42)
-    model.fit(X_train, y_train)
-    return model
-
-
-def train_decision_tree(X_train, y_train):
-    model = DecisionTreeClassifier(
-        criterion="gini",
-        max_depth=None,
-        random_state=42
-    )
-    model.fit(X_train, y_train)
-    return model
-
-
-def train_random_forest(X_train, y_train):
-    model = RandomForestClassifier(
-        n_estimators=100,
-        max_depth=None,
-        random_state=42,
-        n_jobs=-1
-    )
-    model.fit(X_train, y_train)
-    return model
-
-
-def get_model(model_name, X_train, y_train):
+def get_models():
     """
-    model_name: string chosen by user or controller
+    Returns a dictionary of ML models for churn prediction
     """
-    if model_name == "Logistic Regression":
-        return train_logistic_regression(X_train, y_train)
 
-    elif model_name == "Decision Tree":
-        return train_decision_tree(X_train, y_train)
+    models = {
+        "Logistic Regression": LogisticRegression(
+            max_iter=1000,
+            n_jobs=-1
+        ),
 
-    elif model_name == "Random Forest":
-        return train_random_forest(X_train, y_train)
+        "Decision Tree": DecisionTreeClassifier(
+            max_depth=6,
+            random_state=42
+        ),
 
-    else:
-        raise ValueError("Unsupported model selected")
+        "Random Forest": RandomForestClassifier(
+            n_estimators=200,
+            max_depth=10,
+            random_state=42,
+            n_jobs=-1
+        ),
+
+        "Gradient Boosting": GradientBoostingClassifier(
+            n_estimators=150,
+            learning_rate=0.05,
+            max_depth=3,
+            random_state=42
+        ),
+
+        "Support Vector Machine": SVC(
+            kernel="rbf",
+            C=1.0,
+            gamma="scale",
+        ),
+
+        "Neural Network (MLP)": MLPClassifier(
+            hidden_layer_sizes=(64, 32),
+            activation="relu",
+            solver="adam",
+            max_iter=500,
+            early_stopping=True,
+            n_iter_no_change=10,
+            random_state=42
+        )
+    }
+
+    return models

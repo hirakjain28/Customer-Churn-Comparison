@@ -70,7 +70,10 @@ class MLAppGUI:
         self.model_dropdown["values"] = (
             "Logistic Regression",
             "Decision Tree",
-            "Random Forest"
+            "Random Forest",
+            "Gradient Boosting",
+            "Support Vector Machine",
+            "Neural Network (MLP)"
         )
         self.model_dropdown.current(0)
         self.model_dropdown.grid(row=0, column=1, padx=6)
@@ -142,16 +145,18 @@ class MLAppGUI:
 
         try:
             results = self.controller.run_pipeline(model_name)
+
+            metrics = results["metrics"]
+            confusion_matrix = results["confusion_matrix"]
+            roc_auc = results["roc_auc"]
+
         except Exception as e:
             self.root.after(0, lambda: messagebox.showerror("Error", str(e)))
             self.root.after(0, self._reset_error)
             return
 
-        self.root.after(0, lambda: self.display_metrics(results["metrics"]))
-        self.root.after(0, lambda: self.display_plots(
-            results["confusion_matrix_fig"],
-            results["roc_curve_fig"]
-        ))
+        self.root.after(0, lambda: self.display_metrics(metrics))
+        self.root.after(0, lambda: self.display_plots(confusion_matrix, roc_auc))
         self.root.after(0, self._reset_success)
 
     def _reset_success(self):
@@ -164,11 +169,10 @@ class MLAppGUI:
 
     # ===== DISPLAY =====
     def display_metrics(self, metrics):
-        self.metrics_text.config(state="normal")
         self.metrics_text.delete("1.0", tk.END)
 
         for key, value in metrics.items():
-            if value is not None:
+            if isinstance(value, (int, float)):
                 self.metrics_text.insert(
                     tk.END, f"{key.upper():<12}: {value:.4f}\n"
                 )
@@ -176,33 +180,34 @@ class MLAppGUI:
         self.metrics_text.config(state="disabled")
 
     def display_plots(self, cm_fig, roc_fig):
-        for widget in self.cm_frame.winfo_children():
-            widget.destroy()
-        for widget in self.roc_frame.winfo_children():
-            widget.destroy()
+        pass
+        # for widget in self.cm_frame.winfo_children():
+        #     widget.destroy()
+        # for widget in self.roc_frame.winfo_children():
+        #     widget.destroy()
 
-        tk.Label(
-            self.cm_frame,
-            text="Confusion Matrix",
-            font=("Segoe UI", 10, "bold"),
-            bg=CARD_COLOR
-        ).pack(pady=4)
+        # tk.Label(
+        #     self.cm_frame,
+        #     text="Confusion Matrix",
+        #     font=("Segoe UI", 10, "bold"),
+        #     bg=CARD_COLOR
+        # ).pack(pady=4)
 
-        cm_canvas = FigureCanvasTkAgg(cm_fig, master=self.cm_frame)
-        cm_canvas.draw()
-        cm_canvas.get_tk_widget().pack(padx=6, pady=6)
+        # cm_canvas = FigureCanvasTkAgg(cm_fig, master=self.cm_frame)
+        # cm_canvas.draw()
+        # cm_canvas.get_tk_widget().pack(padx=6, pady=6)
 
-        if roc_fig:
-            tk.Label(
-                self.roc_frame,
-                text="ROC Curve",
-                font=("Segoe UI", 10, "bold"),
-                bg=CARD_COLOR
-            ).pack(pady=4)
+        # if roc_fig:
+        #     tk.Label(
+        #         self.roc_frame,
+        #         text="ROC Curve",
+        #         font=("Segoe UI", 10, "bold"),
+        #         bg=CARD_COLOR
+        #     ).pack(pady=4)
 
-            roc_canvas = FigureCanvasTkAgg(roc_fig, master=self.roc_frame)
-            roc_canvas.draw()
-            roc_canvas.get_tk_widget().pack(padx=6, pady=6)
+        #     roc_canvas = FigureCanvasTkAgg(roc_fig, master=self.roc_frame)
+        #     roc_canvas.draw()
+        #     roc_canvas.get_tk_widget().pack(padx=6, pady=6)
 
 
 def start_gui():

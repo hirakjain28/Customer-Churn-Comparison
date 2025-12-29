@@ -1,79 +1,89 @@
-import numpy as np
-import matplotlib.pyplot as plt
-
 from sklearn.metrics import (
     accuracy_score,
     precision_score,
     recall_score,
     f1_score,
     roc_auc_score,
-    confusion_matrix,
-    roc_curve
+    confusion_matrix
 )
+import matplotlib.pyplot as plt
+import seaborn as sns
 
 
 def evaluate_model(model, X_test, y_test):
-    """
-    Evaluates a trained model and returns metrics and plots
-    """
-
-    # Predictions
     y_pred = model.predict(X_test)
 
-    # Probabilities (needed for ROC-AUC)
-    if hasattr(model, "predict_proba"):
-        y_prob = model.predict_proba(X_test)[:, 1]
-    else:
-        y_prob = None
-
-    # Metrics
     metrics = {
         "accuracy": accuracy_score(y_test, y_pred),
         "precision": precision_score(y_test, y_pred),
         "recall": recall_score(y_test, y_pred),
         "f1_score": f1_score(y_test, y_pred),
-        "roc_auc": roc_auc_score(y_test, y_prob) if y_prob is not None else None
+        "confusion_matrix": confusion_matrix(y_test, y_pred),
+        "roc_auc": None
     }
 
-    # Confusion Matrix
-    cm = confusion_matrix(y_test, y_pred)
+    if hasattr(model, "predict_proba"):
+        try:
+            y_prob = model.predict_proba(X_test)[:, 1]
+            metrics["roc_auc"] = roc_auc_score(y_test, y_prob)
+        except Exception:
+            metrics["roc_auc"] = None
 
-    return metrics, cm, y_prob
+    return metrics
 
 
-def plot_confusion_matrix(cm, class_names=["Not Churn", "Churn"]):
-    fig, ax = plt.subplots(figsize=(5, 4))
-    im = ax.imshow(cm)
+# ------------------ PLOTTING ------------------
 
-    ax.set_xticks(np.arange(len(class_names)))
-    ax.set_yticks(np.arange(len(class_names)))
-
-    ax.set_xticklabels(class_names)
-    ax.set_yticklabels(class_names)
-
-    ax.set_xlabel("Predicted Label")
-    ax.set_ylabel("True Label")
-    ax.set_title("Confusion Matrix")
-
-    for i in range(len(class_names)):
-        for j in range(len(class_names)):
-            ax.text(j, i, cm[i, j], ha="center", va="center")
-
+def plot_confusion_matrix(cm, model_name):
+    plt.figure(figsize=(4, 3))
+    sns.heatmap(
+        cm,
+        annot=True,
+        fmt="d",
+        cmap="Blues",
+        xticklabels=["No Churn", "Churn"],
+        yticklabels=["No Churn", "Churn"]
+    )
+    plt.xlabel("Predicted")
+    plt.ylabel("Actual")
+    plt.title(f"Confusion Matrix – {model_name}")
     plt.tight_layout()
-    return fig
+    plt.show()
 
 
-def plot_roc_curve(y_test, y_prob):
-    fpr, tpr, _ = roc_curve(y_test, y_prob)
+def plot_roc_curve(auc_score, model_name):
+    import matplotlib.pyplot as plt
 
-    fig, ax = plt.subplots(figsize=(5, 4))
-    ax.plot(fpr, tpr, label="ROC Curve")
-    ax.plot([0, 1], [0, 1], linestyle="--")
-
-    ax.set_xlabel("False Positive Rate")
-    ax.set_ylabel("True Positive Rate")
-    ax.set_title("ROC Curve")
-    ax.legend()
-
+    plt.figure(figsize=(4, 3))
+    plt.text(
+        0.5, 0.5,
+        f"ROC-AUC = {auc_score:.3f}",
+        ha="center",
+        va="center",
+        fontsize=12
+    )
+    plt.axis("off")
+    plt.title(f"ROC Summary – {model_name}")
     plt.tight_layout()
-    return fig
+    plt.show()
+    
+def get_feature_importance(model, feature_names, top_n=10):
+    """
+    Returns top N important features for tree-based models.
+    """
+    if not hasattr(model, "feature_importances_"):
+        return None
+
+    import pandas as pd
+
+    importance_df = pd.DataFrame({
+        "feature": feature_names,
+        "importance": model.feature_importances_
+    })
+
+    importance_df = importance_df.sort_values(
+        by="importance", ascending=False
+    ).head(top_n)
+
+    return importance_df
+
