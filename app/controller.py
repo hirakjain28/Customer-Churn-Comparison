@@ -95,6 +95,8 @@ class MLController:
                     
         business_insights = list(set(business_insights))
 
+        
+
 
 
         # -------------------------
@@ -138,25 +140,111 @@ class MLController:
         # -------------------------
         # 7. Generate Plots
         # -------------------------
-        plot_confusion_matrix(cm, selected_model_name)
+        cm_fig = plot_confusion_matrix(cm, selected_model_name)
 
+        roc_fig = None
         if roc_auc is not None:
-            plot_roc_curve(roc_auc, selected_model_name)
+            roc_fig = plot_roc_curve(roc_auc, selected_model_name)
+
+        executive_summary = generate_executive_summary(
+            selected_model_name,
+            metrics,
+            business_insights
+        )
+
             
-        print(feature_importance)
-        print(business_insights)
-        
         # -------------------------
         # 8. Return results to GUI
         # -------------------------
         return {
             "metrics": metrics,
-            "confusion_matrix": cm,
-            "roc_auc": roc_auc,
+            "confusion_matrix": metrics.get("confusion_matrix"),
+            "roc_auc": metrics.get("roc_auc"),
+            "best_model": (best_model_name, best_model_score),
             "comparison_table": comparison_df,
-            "best_model": best_model_name,
-            "best_score": best_model_score,
             "feature_importance": feature_importance,
-            "business_insights": business_insights
+            "business_insights": business_insights,
+            "executive_summary": executive_summary
         }
-        
+
+
+    def run_full_comparison(self):
+        """
+        Trains and evaluates ALL models for benchmarking.
+        """
+        print("[INFO] Running full model comparison...")
+        # Reset previous results
+        self.all_results = {}
+
+        # Load & preprocess data once
+        train_path = "data/raw/customer_churn_dataset-training-master.csv"
+        test_path = "data/raw/customer_churn_dataset-testing-master.csv"
+
+        train_df, test_df = load_data(train_path, test_path)
+        X_train, X_test, y_train, y_test, _ = preprocess_data(train_df, test_df)
+
+        models = get_models()
+
+        for model_name, model in models.items():
+            model.fit(X_train, y_train)
+
+            results = evaluate_model(model, X_test, y_test)
+
+            self.all_results[model_name] = {
+                "accuracy": results["accuracy"],
+                "precision": results["precision"],
+                "recall": results["recall"],
+                "f1_score": results["f1_score"],
+                "roc_auc": results["roc_auc"]
+            }
+
+        # Build comparison DataFrame
+        comparison_df = pd.DataFrame.from_dict(
+            self.all_results, orient="index"
+        )
+
+        # Primary score logic
+        comparison_df["primary_score"] = comparison_df.apply(
+            lambda row: row["roc_auc"]
+            if pd.notna(row["roc_auc"])
+            else row["f1_score"],
+            axis=1
+        )
+
+        best_model_name = comparison_df["primary_score"].idxmax()
+        best_model_score = comparison_df.loc[best_model_name, "primary_score"]
+
+        return {
+            "comparison_df": comparison_df,
+            "best_model": (best_model_name, best_model_score)
+        }
+
+def generate_executive_summary(model_name, metrics, insights):
+                if not metrics:
+                    return None
+
+                roc = metrics.get("roc_auc")
+                acc = metrics.get("accuracy")
+                
+                roc_text = f"{roc:.3f}" if isinstance(roc, (int, float)) else "N/A"
+
+                summary = (
+                    f"The selected model '{model_name}' achieved an accuracy of "
+                    f"{acc:.3f} with a ROC-AUC score of {roc_text}. "
+                )
+
+
+                if insights:
+                    summary += (
+                        "Key churn drivers identified include: "
+                        + ", ".join([i.split("'")[1] if "'" in i else "important features"
+                                    for i in insights[:2]])
+                        + ". "
+                    )
+
+                summary += (
+                    "These findings suggest that proactive engagement strategies and "
+                    "targeted retention efforts could reduce customer churn."
+                )
+
+                return summary
