@@ -211,13 +211,60 @@ class MLController:
             axis=1
         )
 
+        # best_model_name = comparison_df["primary_score"].idxmax()
+        # self.best_model = best_model_name
+
         best_model_name = comparison_df["primary_score"].idxmax()
         best_model_score = comparison_df.loc[best_model_name, "primary_score"]
 
+        # store actual trained model
+        self.best_model = models[best_model_name]
+
         return {
             "comparison_df": comparison_df,
-            "best_model": (best_model_name, best_model_score)
+            "best_model": (best_model_name, best_model_score),
+            "best_model_name": best_model_name
         }
+        
+    def predict_single_customer(self, input_dict):
+
+        if not hasattr(self, "best_model"):
+            raise Exception("Best model not available. Run full comparison first.")
+
+        import pandas as pd
+
+        # Create dataframe from user input
+        df = pd.DataFrame([input_dict])
+
+        # Expected training columns
+        required_columns = [
+            "Gender",
+            "Contract Length",
+            "Usage Frequency",
+            "Subscription Type",
+            "Last Interaction",
+            "Tenure",
+            "Age",
+            "Support Calls",
+            "Total Spend",
+            "Payment Delay"
+        ]
+
+        # Add missing columns with default values
+        for col in required_columns:
+            if col not in df.columns:
+                df[col] = 0
+
+        # Reorder columns if needed
+        df = df[required_columns]
+
+        # Apply preprocessing
+        X_processed = self.preprocessor.transform(df)
+
+        prediction = self.best_model.predict(X_processed)[0]
+
+        return prediction
+
 
 def generate_executive_summary(model_name, metrics, insights):
                 if not metrics:
@@ -248,3 +295,4 @@ def generate_executive_summary(model_name, metrics, insights):
                 )
 
                 return summary
+

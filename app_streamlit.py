@@ -7,7 +7,10 @@ import numpy as np
 # -------------------------------
 # Controller
 # -------------------------------
-ml_controller = MLController()
+if "ml_controller" not in st.session_state:
+    st.session_state.ml_controller = MLController()
+
+ml_controller = st.session_state.ml_controller
 
 # -------------------------------
 # Session State Initialization
@@ -64,11 +67,12 @@ if st.sidebar.button("Train & Evaluate"):
 # ---- Run Full Comparison ----
 if st.sidebar.button("Run Full Comparison"):
     with st.spinner("Running full model comparison..."):
-        try:
-            st.session_state.comparison_results = ml_controller.run_full_comparison()
-            st.success("Full model comparison completed")
-        except Exception as e:
-            st.error(str(e))
+        results = ml_controller.run_full_comparison()
+        st.success("Full model comparison completed")
+
+        st.session_state.comparison_results = results
+        st.session_state.best_model = results.get("best_model")
+
 
 
 # -------------------------------
@@ -239,3 +243,44 @@ if st.session_state.single_results and \
 
 else:
     st.info("Run a single model to generate executive summary.")
+
+
+# -------------------------------
+# Real-Time Prediction Interface
+# -------------------------------
+st.divider()
+st.subheader("🔮 Predict Customer Churn (Live)")
+
+if st.session_state.get("best_model") is not None:
+
+    st.markdown("Enter customer details:")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        tenure = st.number_input("Tenure (months)", 0, 72, 12)
+        monthly_charges = st.number_input("Monthly Charges", 0.0, 200.0, 70.0)
+        total_charges = st.number_input("Total Charges", 0.0, 10000.0, 2500.0)
+
+    with col2:
+        contract = st.selectbox("Contract Type", ["Month-to-month", "One year", "Two year"])
+        internet_service = st.selectbox("Internet Service", ["DSL", "Fiber optic", "No"])
+
+    if st.button("Predict Churn"):
+
+        try:
+            prediction = ml_controller.predict_single_customer({
+                "tenure": tenure,
+                "Total Spend": total_charges
+            })
+
+            if prediction == 1:
+                st.error("⚠️ High Risk: Customer likely to churn")
+            else:
+                st.success("✅ Customer likely to stay")
+
+        except Exception as e:
+            st.error(str(e))
+
+else:
+    st.info("Run full model comparison first to enable live predictions.")
