@@ -135,7 +135,7 @@ pip install pandas numpy scikit-learn matplotlib seaborn joblib
 ### 2️⃣ Run the Application
 
 ```bash
-python -m main
+streamlit run app_streamlit.py
 ```
 
 > **Note:**  
